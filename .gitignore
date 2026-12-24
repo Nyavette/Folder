@@ -1,0 +1,13 @@
+/bin/
+/obj/
+[Dd]esktop.ini
+Thumbs.db
+.vs/
+*.user
+*.suo
+__pycache__/
+*.py[cod]
+.venv/
+.env
+/app/tests/1_tests/bench-*.local.txt
+/app/tests/1_tests/bench-results.tsv
