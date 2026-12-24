@@ -1,15 +1,22 @@
-# Folder
+<h1 align="center"><img src="app/assets/fm.png" width="88" alt="Folder"><br>Folder</h1>
+<p align="center"><a href="app/docs/README.cn.md">中文</a> · <strong>English</strong></p>
 
-Windows 多分頁檔案管理器。釘選常用資料夾，快速搜尋目前資料夾或整顆磁碟。
+<p align="center">A tabbed file manager for Windows. Pin your favorite folders and search across drives.</p>
 
-[MIT 授權](LICENSE)
+<p align="center"><kbd>Alt</kbd> + <kbd>&#96;</kbd> Show or hide Folder　·　<kbd>Ctrl</kbd> + <kbd>F</kbd> Search this folder　·　<kbd>Ctrl</kbd> + <kbd>L</kbd> Search all drives</p>
 
-將 `fm.exe` 放在固定位置，雙擊即可使用。關閉視窗後會留在系統匣，按 <kbd>Alt</kbd> + <kbd>`</kbd> 可叫出或隱藏視窗。
+## Build on Windows
 
-點左下角「設定」，開啟「設為預設檔案管理器」，就能用 Folder 開啟資料夾、磁碟機及 Win + E。關閉開關即可還原 Windows 檔案總管。**搬移或刪除 `fm.exe` 前，請先關閉「設為預設檔案管理器」，否則資料夾和 Win + E 可能無法開啟。**
+Install Visual Studio C++ Build Tools and the Windows SDK. From the repository root, run
 
-## 自行編譯
+```powershell
+.\app\scripts\build.bat fm
+```
 
-安裝 Visual Studio C++ 建置工具與 Windows SDK，在專案根目錄執行 `app\scripts\build.bat fm`，輸出為 `bin\fm.exe`。可加上 `--demo` 試用，保留檔案總管原有行為。
+Run `bin\fm.exe`. Closing the window keeps Folder in the system tray. To try it without changing Windows settings, run `bin\fm.exe --demo`.
 
-[開發與測試說明](AGENTS.md)
+## Open folders with Folder
+
+In Settings (設定), turn on **設為預設檔案管理器** to open folders, drives and <kbd>Win</kbd> + <kbd>E</kbd> in Folder. **Turn this off before moving or deleting `fm.exe`** to restore File Explorer.
+
+[Build and test guide](AGENTS.md) · [MIT License](LICENSE)
