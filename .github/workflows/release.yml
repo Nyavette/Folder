@@ -41,7 +41,6 @@ jobs:
         run: |
           call app\scripts\build.bat fm || exit /b 1
           copy /Y bin\fm.exe Folder.exe || exit /b 1
-          copy /Y Folder.exe Floder.exe
 
       - name: Publish versioned release
         env:
@@ -62,4 +61,4 @@ jobs:
           $hash = (Get-FileHash Folder.exe -Algorithm SHA256).Hash
           $notes = "Download **Folder.exe** for Windows x64 and run it directly. No installer required.`n`nSHA-256: $hash"
           $channel = (Get-Content app/hub.json -Raw | ConvertFrom-Json).channel
-          gh release create $tag Folder.exe Floder.exe --verify-tag --title "Folder $tag ($channel)" --notes $notes
+          gh release create $tag Folder.exe --verify-tag --title "Folder $tag ($channel)" --notes $notes
