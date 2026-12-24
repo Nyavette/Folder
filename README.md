@@ -3,7 +3,7 @@
 
 <p align="center">A tabbed file manager for Windows. Pin your favorite folders and search across drives.</p>
 
-<p align="center"><a href="https://github.com/Nyavette/Folder/releases/latest/download/Floder.exe"><strong>Download Floder.exe for Windows x64</strong></a></p>
+<p align="center"><a href="https://github.com/Nyavette/Folder/releases/latest/download/Folder.exe"><strong>Download Folder.exe for Windows x64</strong></a></p>
 
 <p align="center"><kbd>Alt</kbd> + <kbd>&#96;</kbd> Show or hide Folder　·　<kbd>Ctrl</kbd> + <kbd>F</kbd> Search this folder　·　<kbd>Ctrl</kbd> + <kbd>L</kbd> Switch to global search</p>
 

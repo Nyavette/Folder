@@ -1,0 +1,12 @@
+{
+  "channel": "Beta",
+  "name": {
+    "zh-TW": "資料夾",
+    "en-US": "Folder"
+  },
+  "description": {
+    "zh-TW": "用分頁管理檔案、釘選常用資料夾，並跨磁碟搜尋。",
+    "en-US": "Manage files in tabs, pin favorite folders and search across drives."
+  },
+  "icon": "assets/fm.ico"
+}

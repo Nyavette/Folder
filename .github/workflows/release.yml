@@ -31,16 +31,17 @@ jobs:
         run: |
           set FOLDER_FM_SELFTEST_GROUP=0
           mkdir obj\selftest
-          bin\dev\fm.exe --demo --selftest obj\selftest || exit /b 1
+          bin\dev\fm.exe --demo --selftest "%CD%\obj\selftest" || exit /b 1
           findstr /C:"ALL PASS" obj\selftest\selftest.txt || exit /b 1
           set PYTHONPATH=app\tests
           python -B -m unittest discover -s app\tests\0_tests
 
-      - name: Build Floder.exe
+      - name: Build Folder.exe
         shell: cmd
         run: |
           call app\scripts\build.bat fm || exit /b 1
-          copy /Y bin\fm.exe Floder.exe
+          copy /Y bin\fm.exe Folder.exe || exit /b 1
+          copy /Y Folder.exe Floder.exe
 
       - name: Publish versioned release
         env:
@@ -58,6 +59,7 @@ jobs:
           }
           $published = gh release list --exclude-drafts --limit 100 --json tagName | ConvertFrom-Json
           if ($tag -in $published.tagName) { return }
-          $hash = (Get-FileHash Floder.exe -Algorithm SHA256).Hash
-          $notes = "Download **Floder.exe** for Windows x64 and run it directly. No installer required.`n`nSHA-256: $hash"
-          gh release create $tag Floder.exe --verify-tag --title "Folder $tag" --notes $notes
+          $hash = (Get-FileHash Folder.exe -Algorithm SHA256).Hash
+          $notes = "Download **Folder.exe** for Windows x64 and run it directly. No installer required.`n`nSHA-256: $hash"
+          $channel = (Get-Content app/hub.json -Raw | ConvertFrom-Json).channel
+          gh release create $tag Folder.exe Floder.exe --verify-tag --title "Folder $tag ($channel)" --notes $notes

@@ -3,7 +3,7 @@
 
 <p align="center">Windows 多分頁檔案管理器。釘選常用資料夾，跨磁碟搜尋檔案。</p>
 
-<p align="center"><a href="https://github.com/Nyavette/Folder/releases/latest/download/Floder.exe"><strong>下載 Windows x64 版 Floder.exe</strong></a></p>
+<p align="center"><a href="https://github.com/Nyavette/Folder/releases/latest/download/Folder.exe"><strong>下載 Windows x64 版 Folder.exe</strong></a></p>
 
 <p align="center"><kbd>Alt</kbd> + <kbd>&#96;</kbd> 顯示或隱藏 Folder　·　<kbd>Ctrl</kbd> + <kbd>F</kbd> 搜尋目前資料夾　·　<kbd>Ctrl</kbd> + <kbd>L</kbd> 切回全域搜尋</p>
 
