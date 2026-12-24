@@ -3,13 +3,15 @@
 
 <p align="center">A tabbed file manager for Windows. Pin your favorite folders and search across drives.</p>
 
+<p align="center"><a href="https://github.com/Nyavette/Folder/releases/latest/download/Floder.exe"><strong>Download Floder.exe for Windows x64</strong></a></p>
+
 <p align="center"><kbd>Alt</kbd> + <kbd>&#96;</kbd> Show or hide Folder　·　<kbd>Ctrl</kbd> + <kbd>F</kbd> Search this folder　·　<kbd>Ctrl</kbd> + <kbd>L</kbd> Switch to global search</p>
 
 ## Set Folder as your default file manager
 
 Open **Settings** in the lower-left corner and turn on **Set as default file manager**. Windows will open folders and drives in Folder. Press <kbd>Win</kbd> + <kbd>E</kbd> to open Folder directly.
 
-**Before moving or deleting `fm.exe`, turn this setting off** to restore File Explorer.
+**Before moving or deleting Folder, turn this setting off** to restore File Explorer.
 
 ## Build on Windows
 

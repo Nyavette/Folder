@@ -1,0 +1,63 @@
+name: Release Folder
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: folder-release
+  queue: max
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build development version
+        shell: cmd
+        run: app\scripts\build.bat dev
+
+      - name: Test file operations and scheduling
+        shell: cmd
+        run: |
+          set FOLDER_FM_SELFTEST_GROUP=0
+          mkdir obj\selftest
+          bin\dev\fm.exe --demo --selftest obj\selftest || exit /b 1
+          findstr /C:"ALL PASS" obj\selftest\selftest.txt || exit /b 1
+          set PYTHONPATH=app\tests
+          python -B -m unittest discover -s app\tests\0_tests
+
+      - name: Build Floder.exe
+        shell: cmd
+        run: |
+          call app\scripts\build.bat fm || exit /b 1
+          copy /Y bin\fm.exe Floder.exe
+
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tags = @(git tag --list 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' })
+          $tag = git tag --points-at HEAD | Where-Object { $_ -in $tags } | Select-Object -First 1
+          if (!$tag) {
+            $last = $tags | ForEach-Object { [version]$_.Substring(1) } | Sort-Object -Descending | Select-Object -First 1
+            $tag = if ($last) { "v$($last.Major).$($last.Minor).$($last.Build + 1)" } else { 'v0.1.0' }
+            git tag $tag
+            git push origin "refs/tags/$tag"
+          }
+          $published = gh release list --exclude-drafts --limit 100 --json tagName | ConvertFrom-Json
+          if ($tag -in $published.tagName) { return }
+          $hash = (Get-FileHash Floder.exe -Algorithm SHA256).Hash
+          $notes = "Download **Floder.exe** for Windows x64 and run it directly. No installer required.`n`nSHA-256: $hash"
+          gh release create $tag Floder.exe --verify-tag --title "Folder $tag" --notes $notes
