@@ -41,7 +41,7 @@ rem :place <new file> <destination>
 rem A running exe cannot be overwritten but can be renamed: rename the old file out of the way, then move the new one in. A failed compile never gets here, so the old file stays intact.
 rem Delete *.old-*.exe left from earlier builds; ones still running cannot be deleted and are retried next time.
 :place
-del /q "%~dpn2.old-*%~x2" >nul 2>nul
 if exist "%~2" ren "%~2" "%~n2.old-%RANDOM%%~x2" || exit /b 1
 move /y "%~1" "%~2" >nul || exit /b 1
+del /q "%~dpn2.old-*%~x2" >nul 2>nul
 exit /b 0
