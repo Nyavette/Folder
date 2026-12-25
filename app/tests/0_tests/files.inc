@@ -1,13 +1,28 @@
 // 每次都跑。列清單時只登記案例，不建立檔案或 Shell 物件。
 void FileCases(SelfSuite& suite, const std::wstring& dir) {
+    FJ_CASE("local folder link", {
+        std::wstring p = L"file:///D:/Example/Folder";
+        NormalizeOpenPath(p);
+        return p == LR"(D:\Example\Folder)";
+    });
+    FJ_CASE("UTF-8 folder link decoded once", {
+        std::wstring p = L"FILE://localhost/C:/%E6%B8%AC%E8%A9%A6%20%23%2520#part";
+        NormalizeOpenPath(p);
+        return p == LR"(C:\測試 #%20)";
+    });
+    FJ_CASE("UNC folder link", {
+        std::wstring p = L"file://server/share/a%20b";
+        NormalizeOpenPath(p);
+        return p == LR"(\\server\share\a b)";
+    });
     FJ_CASE("escaped file path", {
         std::wstring escaped = LR"(C:\\Users\\Example\\Temp\\c.png)";
-        CollapseBackslashes(escaped);
+        NormalizeOpenPath(escaped);
         return escaped == LR"(C:\Users\Example\Temp\c.png)";
     });
     FJ_CASE("escaped UNC path", {
         std::wstring unc = LR"(\\\\server\\share\\folder)";
-        CollapseBackslashes(unc);
+        NormalizeOpenPath(unc);
         return unc == LR"(\\server\share\folder)";
     });
     std::vector<Item> items;

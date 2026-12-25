@@ -255,7 +255,18 @@ std::wstring DateText(const FILETIME& ft) {
     swprintf_s(b, L"%04d-%02d-%02d  %02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
     return b;
 }
-void CollapseBackslashes(std::wstring& p) {
+void NormalizeOpenPath(std::wstring& p) {
+    if (!_wcsnicmp(p.c_str(), L"file://", 7)) {
+        // 先分離網址片段，再解碼一次，保留路徑中的 %23、%25 等字元。
+        auto path = p.substr(5, p.find_first_of(L"?#", 5) - 5);
+        if (!_wcsnicmp(path.c_str(), L"//localhost/", 12)) path.erase(0, 12);
+        else if (path.starts_with(L"///")) path.erase(0, 3);
+        if (SUCCEEDED(UrlUnescapeW(path.data(), nullptr, nullptr, URL_UNESCAPE_INPLACE | URL_UNESCAPE_AS_UTF8))) {
+            path.resize(wcslen(path.c_str()));
+            std::replace(path.begin(), path.end(), L'/', L'\\');
+            if (!PathIsRelativeW(path.c_str())) p = std::move(path);
+        }
+    }
     // 保留 UNC 與延伸路徑開頭的兩個反斜線。
     auto first = p.begin() + (p.starts_with(L"\\\\") ? 1 : 0);
     p.erase(std::unique(first, p.end(), [](wchar_t a, wchar_t b) {
@@ -3143,7 +3154,7 @@ void EndPathEdit(bool go) {
     std::wstring p = buf;
     wchar_t expanded[2048];
     if (ExpandEnvironmentStringsW(p.c_str(), expanded, _countof(expanded))) p = expanded;  // 支援 %USERPROFILE% 之類
-    CollapseBackslashes(p);
+    NormalizeOpenPath(p);
     if (p.empty() || _wcsicmp(p.c_str(), g.dir.c_str()) == 0) return;
     if (PathIsDirectoryW(p.c_str())) {
         Navigate(p);
@@ -3278,8 +3289,7 @@ void Tray(DWORD action) {
 std::wstring demoSuffix;
 const wchar_t* MutexName() {
     static const std::wstring isolated = L"Local\\Folder.Fm.Demo" + demoSuffix;
-    if (!demoSuffix.empty()) return isolated.c_str();
-    return g.demo ? L"Local\\Folder.Fm.Demo" : L"Local\\Folder.Fm.Instance";
+    return g.demo ? isolated.c_str() : L"Local\\Folder.Fm.Instance";
 }
 
 void RegisterKeys() {
@@ -4690,6 +4700,49 @@ int SelfTest(const std::wstring& dir, const std::wstring& listFile) {
     return suite.all ? 0 : 1;
 }
 
+bool ForwardRequest(HWND w, ULONG_PTR kind, const std::wstring& data) {
+    COPYDATASTRUCT cd{kind, (DWORD)((data.size() + 1) * sizeof(wchar_t)), (PVOID)data.c_str()};
+    if (kind == CD_OPEN) {
+        DWORD pid = 0;
+        if (!GetWindowThreadProcessId(w, &pid)) return false;
+        AllowSetForegroundWindow(pid);
+    }
+    SetLastError(ERROR_SUCCESS);
+    return SendMessageW(w, WM_COPYDATA, 0, (LPARAM)&cd) != 0;
+}
+
+// Hub 可能以系統管理員身分啟動 Folder。用同一帳號的一般權限執行，
+// 否則 Windows 會擋住桌面程式送給單一實例的 WM_COPYDATA。
+// 已是一般權限時繼續啟動；有分割權杖時不可退回高權限常駐。
+enum class LaunchResult { Continue, Relaunched, Failed };
+LaunchResult RelaunchAsStandardUser() {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return LaunchResult::Failed;
+    TOKEN_ELEVATION_TYPE type{};
+    TOKEN_LINKED_TOKEN linked{};
+    DWORD bytes;
+    const bool full = GetTokenInformation(token, TokenElevationType, &type, sizeof(type), &bytes)
+                      && type == TokenElevationTypeFull;
+    const bool ready = full && GetTokenInformation(token, TokenLinkedToken, &linked, sizeof(linked), &bytes);
+    CloseHandle(token);
+    if (!full) return LaunchResult::Continue;
+    if (!ready) return LaunchResult::Failed;
+
+    wchar_t exe[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(nullptr, exe, _countof(exe));
+    std::wstring command = GetCommandLineW();
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    const bool launched = length && length < _countof(exe) &&
+        CreateProcessWithTokenW(linked.LinkedToken, 0, exe, command.data(), 0, nullptr, nullptr, &si, &pi);
+    CloseHandle(linked.LinkedToken);
+    if (!launched) return LaunchResult::Failed;
+    AllowSetForegroundWindow(pi.dwProcessId);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return LaunchResult::Relaunched;
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
@@ -4718,6 +4771,14 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
     }
     if (!listFile.empty()) return SelfTest({}, listFile);
+    if (!g.demo && selfTest.empty() && !regShell && !unregShell && !uninstall) {
+        const auto result = RelaunchAsStandardUser();
+        if (result == LaunchResult::Relaunched) return 0;
+        if (result == LaunchResult::Failed) {
+            MessageBoxW(nullptr, L"無法用一般權限啟動 Folder，請從一般桌面開啟。", L"Folder", MB_ICONWARNING);
+            return 1;
+        }
+    }
     if (uninstall) {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue);
         return 0;
@@ -4743,7 +4804,6 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
     }
     const std::wstring className = g.demo ? kClassDemo + demoSuffix : std::wstring(kClassMain);
-    const wchar_t* const kClass = className.c_str();
     CoTaskMemFree(lp);
     CreateDirectoryW(g.dataDir.c_str(), nullptr);
 
@@ -4764,7 +4824,7 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (!startDir.empty()) {
         if (startDir.rfind(L"/select,", 0) == 0) startDir = startDir.substr(8);
         std::erase(startDir, L'"');  // "C:\" 這種參數經過 CommandLineToArgvW 會變成 C:"
-        CollapseBackslashes(startDir);
+        NormalizeOpenPath(startDir);
         if (!PathIsDirectoryW(startDir.c_str())) {
             auto parent = PathFileExistsW(startDir.c_str()) ? ParentOf(startDir) : std::wstring{};
             if (parent.empty()) {
@@ -4779,16 +4839,23 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
 
     g.mutex = CreateMutexW(nullptr, TRUE, MutexName());
-    if (!g.mutex || GetLastError() == ERROR_ALREADY_EXISTS) {  // 已經在執行：把要求轉給它
-        if (HWND w = FindWindowW(kClass, nullptr)) {
-            const ULONG_PTR kind = !testNav.empty() ? CD_TEST_NAV : hasTestFilter ? CD_TEST_FILTER : CD_OPEN;
-            const std::wstring open = focusName.empty() ? startDir : startDir + L"\n" + focusName;
-            const std::wstring& s = kind == CD_TEST_NAV ? testNav : kind == CD_TEST_FILTER ? testFilter : open;
-            COPYDATASTRUCT cd{kind, (DWORD)((s.size() + 1) * sizeof(wchar_t)), (PVOID)s.c_str()};
-            if (kind == CD_OPEN) AllowSetForegroundWindow(ASFW_ANY);
-            SendMessageW(w, WM_COPYDATA, 0, (LPARAM)&cd);
+    const DWORD err = GetLastError();
+    if (!g.mutex && err != ERROR_ACCESS_DENIED) return 1;
+    if (!g.mutex || err == ERROR_ALREADY_EXISTS) {
+        HWND w = FindWindowW(className.c_str(), nullptr);
+        // 同時點擊多個連結時，第一個程序可能還在建立主視窗。
+        for (int i = 0; !w && i < 100; ++i) {
+            Sleep(30);
+            w = FindWindowW(className.c_str(), nullptr);
         }
-        return 0;
+        if (!w) return 1;
+        if (!testNav.empty()) return ForwardRequest(w, CD_TEST_NAV, testNav) ? 0 : 1;
+        if (hasTestFilter) return ForwardRequest(w, CD_TEST_FILTER, testFilter) ? 0 : 1;
+        if (!focusName.empty()) startDir.append(L"\n").append(focusName);
+        if (ForwardRequest(w, CD_OPEN, startDir)) return 0;
+        if (GetLastError() == ERROR_ACCESS_DENIED && !g.demo && !background)
+            MessageBoxW(nullptr, L"目前的 Folder 以管理員權限執行。請從系統匣結束舊版一次，再由一般桌面開啟。", L"Folder", MB_ICONINFORMATION);
+        return 1;
     }
 
     if (!demoSuffix.empty() && (!testNav.empty() || hasTestFilter)) return 1;  // 量測中的伺服視窗已消失
@@ -4822,7 +4889,7 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LoadIconMetric(inst, MAKEINTRESOURCEW(1), LIM_SMALL, &g.appIconSm);
     wc.hIcon = g.appIcon ? g.appIcon : LoadIconW(nullptr, IDI_APPLICATION);
     wc.hIconSm = g.appIconSm;
-    wc.lpszClassName = kClass;
+    wc.lpszClassName = className.c_str();
     RegisterClassExW(&wc);
 
     POINT cur;
@@ -4832,7 +4899,7 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     const UINT dpi = GetDpiForSystem();
     const int ww = std::min<int>(MulDiv(1180, dpi, 96), mi.rcWork.right - mi.rcWork.left - 40);
     const int wh = std::min<int>(MulDiv(760, dpi, 96), mi.rcWork.bottom - mi.rcWork.top - 40);
-    CreateWindowExW(0, kClass, L"Folder", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+    CreateWindowExW(0, wc.lpszClassName, L"Folder", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                     mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - ww) / 2,
                     mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top - wh) / 2, ww, wh, nullptr, nullptr, inst, nullptr);
     if (!g.wnd) return 1;
@@ -4882,7 +4949,7 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetTimer(g.wnd, T_RECRAWL, 20 * 60 * 1000, nullptr);
     SetTimer(g.wnd, T_SAVE, 15000, nullptr);
 
-    // 還原上次的分頁；指令列有給路徑的話另外開一個分頁。
+    // 還原上次的分頁，連結指向已開啟的資料夾時沿用該分頁。
     int active = 0;
     {
         std::vector<std::wstring> lines;
@@ -4919,11 +4986,11 @@ int APIENTRY wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
     }
     if (!startDir.empty() && PathIsDirectoryW(startDir.c_str())) {
-        Tab t;
-        t.dir = Trim(startDir);
-        t.focus = focusName;
-        g.tabs.push_back(t);
-        active = (int)g.tabs.size() - 1;
+        const auto path = Trim(startDir);
+        active = 0;
+        while (active < (int)g.tabs.size() && _wcsicmp(g.tabs[active].dir.c_str(), path.c_str())) ++active;
+        if (active == (int)g.tabs.size()) g.tabs.emplace_back().dir = path;
+        if (!focusName.empty()) g.tabs[active].focus = focusName;
     }
     if (g.tabs.empty()) {
         Tab t;
